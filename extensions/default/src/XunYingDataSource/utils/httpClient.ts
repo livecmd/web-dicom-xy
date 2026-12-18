@@ -37,16 +37,34 @@ export function buildPixelUrl(
   return `${config.baseUrl}/wado?${buildQuery(merged)}`;
 }
 
-export async function fetchJson<T>(config: XunYingHttpConfig, url: string): Promise<T> {
+export function fetchJson<T>(config: XunYingHttpConfig, url: string): Promise<T>;
+export function fetchJson<T>(
+  config: XunYingHttpConfig,
+  url: string,
+  options: { optional: true }
+): Promise<T | null>;
+export async function fetchJson<T>(
+  config: XunYingHttpConfig,
+  url: string,
+  options: { optional?: boolean } = {}
+): Promise<T | null> {
   const response = await fetch(url, {
     method: 'GET',
     headers: { token: config.token, Accept: 'application/json' },
   });
+  // Optional endpoints may have no resource or no response body for a study.
+  if (options.optional && (response.status === 404 || response.status === 204)) {
+    return null;
+  }
   if (response.status === 401) {
     throw new Error('XunYing 鉴权失败：链接已失效');
   }
   if (!response.ok) {
     throw new Error(`XunYing API 请求失败 ${response.status}: ${url}`);
+  }
+  if (options.optional) {
+    const body = await response.text();
+    return body.trim() ? (JSON.parse(body) as T) : null;
   }
   return (await response.json()) as T;
 }

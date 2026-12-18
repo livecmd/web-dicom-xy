@@ -18,6 +18,7 @@ jest.mock('@ohif/core', () => ({
 }));
 
 import { createXunYingApi } from './index';
+import { fetchJson } from './utils/httpClient';
 
 describe('XunYingDataSource URL params', () => {
   const dataSource = createXunYingApi(
@@ -56,7 +57,7 @@ describe('XunYingDataSource URL params', () => {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => screeningResponse,
+      text: async () => JSON.stringify(screeningResponse),
     } as Response);
     (global as any).fetch = fetchMock;
     const screeningDataSource = createXunYingApi(
@@ -94,5 +95,70 @@ describe('XunYingDataSource URL params', () => {
     } else {
       delete (global as any).fetch;
     }
+  });
+});
+
+describe('optional XunYing AI screening results', () => {
+  const config = {
+    name: 'xunying',
+    baseUrl: '/webpacs/api',
+    hospital: 'test-hospital',
+    token: '',
+  };
+  const originalFetch = global.fetch;
+  let fetchMock: jest.Mock;
+  let dataSource;
+
+  beforeEach(() => {
+    fetchMock = jest.fn();
+    global.fetch = fetchMock;
+    dataSource = createXunYingApi({ ...config }, {});
+    dataSource.initialize({ params: {}, query: new URLSearchParams() });
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it.each([
+    [404, '<html>Not Found</html>', null],
+    [204, '', null],
+    [200, '', null],
+    [200, '  \r\n  ', null],
+    [200, 'null', null],
+    [200, '[]', []],
+    [200, '{}', {}],
+    [200, '{"data":[]}', { data: [] }],
+    [200, '{"data":null}', { data: null }],
+  ])('accepts missing results with status %s and body %j', async (status, body, expected) => {
+    fetchMock.mockResolvedValue({
+      ok: status === 200 || status === 204,
+      status,
+      text: async () => body,
+    });
+
+    await expect(dataSource.getAIResults('study-1')).resolves.toEqual(expected);
+    await expect(dataSource.getAIResults('study-1')).resolves.toEqual(expected);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 500])('preserves unexpected HTTP errors (%s) and allows retrying', async status => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status });
+    await expect(dataSource.getAIResults('study-1')).rejects.toThrow();
+
+    const results = { data: [{ seriesuid: 'series-1', airesults: {} }] };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify(results),
+    });
+    await expect(dataSource.getAIResults('study-1')).resolves.toEqual(results);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('still rejects missing study metadata', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 404 });
+
+    await expect(fetchJson(config, '/webpacs/api/study')).rejects.toThrow('404');
   });
 });

@@ -46,6 +46,25 @@ describe('PanelAINodule', () => {
     expect(markup).not.toContain('\\u7ed3\\u8282');
   });
 
+  it('does not render the nodule list when screening returns no results', () => {
+    mockUseSystem.mockReturnValue({
+      servicesManager: {
+        services: {
+          aiNoduleService: {
+            getState: () => ({
+              records: [],
+              loadingStudyInstanceUIDs: [],
+              errors: {},
+            }),
+          },
+        },
+      },
+      commandsManager: {},
+    });
+
+    expect(renderToStaticMarkup(React.createElement(PanelAINodule))).toBe('');
+  });
+
   it('renders the Vue screening table structure with normalized results', () => {
     const record = {
       recordUID: 'study::series::nodule_1',

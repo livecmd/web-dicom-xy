@@ -440,7 +440,7 @@ function createXunYingApi(xunyingConfig: XunYingDataSourceConfig, servicesManage
     const url = buildJsonUrl(getHttpConfig(), '/aiscreening', {
       studyuid: studyUID,
     });
-    const promise = fetchJson<unknown>(getHttpConfig(), url).catch(error => {
+    const promise = fetchJson<unknown>(getHttpConfig(), url, { optional: true }).catch(error => {
       aiResultPromises.delete(cacheKey);
       throw error;
     });

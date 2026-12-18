@@ -109,8 +109,12 @@ export async function defaultRouteInit(
       studyInstanceUIDs.map(async studyInstanceUID => {
         try {
           const detections = await aiDataSource.getAIResults(studyInstanceUID);
-          if (!disposed) {
-            aiNoduleService?.setStudyResults?.(studyInstanceUID, detections);
+          if (disposed) {
+            return null;
+          }
+          const records = aiNoduleService?.setStudyResults?.(studyInstanceUID, detections);
+          if (!detections || records?.length === 0) {
+            return null;
           }
           return { studyInstanceUID, detections };
         } catch (error) {

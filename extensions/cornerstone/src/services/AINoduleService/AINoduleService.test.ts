@@ -6,6 +6,23 @@ const nodule = {
 };
 
 describe('AINoduleService', () => {
+  it.each([null, [], {}, { data: [] }, { data: null }])(
+    'clears previous study results and loading state for empty screening results %j',
+    detections => {
+      const service = new AINoduleService();
+      service.setStudyResults('study-1', { nodule_1: nodule });
+      service.setStudyResults('study-2', { nodule_1: nodule });
+      service.setStudyLoading('study-1', true);
+
+      expect(service.setStudyResults('study-1', detections)).toEqual([]);
+      expect(service.getState()).toMatchObject({
+        loadingStudyInstanceUIDs: [],
+        errors: {},
+        records: [{ studyInstanceUID: 'study-2' }],
+      });
+    }
+  );
+
   it('publishes normalized study results and selection changes', () => {
     const service = new AINoduleService();
     const listener = jest.fn();

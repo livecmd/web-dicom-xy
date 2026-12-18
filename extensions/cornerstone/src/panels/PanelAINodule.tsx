@@ -710,6 +710,10 @@ export default function PanelAINodule() {
     return <div className="p-4 text-sm text-[#98aabe]">AI 结节服务未启用</div>;
   }
 
+  if (!items.length && !state.loadingStudyInstanceUIDs.length && !Object.keys(state.errors).length) {
+    return null;
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col border border-[#263646] bg-[#18232f] px-1.5 pb-2 pt-2">
       <div className="mb-1.5 shrink-0 px-1.5 text-base font-bold text-white">AI筛查结论</div>
